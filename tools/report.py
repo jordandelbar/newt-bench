@@ -109,6 +109,7 @@ def summarize(root):
     images = {
         "newt": meta["newt_image"],
         "triton": meta["triton_image"],
+        "triton-ort132": meta["triton_image"],
         "triton-pinned16": meta["triton_image"],
         "triton-old": meta["triton_old_image"],
     }

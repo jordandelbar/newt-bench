@@ -46,6 +46,12 @@ variable "newt_image_url" {
   default   = ""
 }
 
+variable "triton_ort_url" {
+  type      = string
+  sensitive = true
+  default   = ""
+}
+
 variable "results_url" {
   type      = string
   sensitive = true
@@ -69,6 +75,7 @@ locals {
     BENCH_COMMIT     = var.bench_commit
     TRITON_IMAGE     = var.triton_image
     TRITON_OLD_IMAGE = var.triton_old_image
+    TRITON_ORT_URL   = var.triton_ort_url
     RESULTS_URL      = var.results_url
     LOG_URL          = var.log_url
     GPU_TYPE         = var.gpu_type

@@ -7,6 +7,8 @@ Benchmarks newt against Triton on a Scaleway L4.
 - `bench/server.sh`: runs at boot, fetches the model and the images, then starts
   `bench/client.sh`, the benchmark itself. perf_analyzer runs on the same VM, on half the
   cores; the server gets the other half.
+- `triton-ort/`: Triton's onnxruntime backend built against onnxruntime 1.32, the release
+  newt links. Triton 26.11 ships 1.31.1, which slows down under dynamic batching.
 - `tools/report.py`: turns a run into the data file of the docs' benchmark page.
 
 Each run records the newt and newt-bench commits it ran with in its `meta.json`.
@@ -42,6 +44,7 @@ kill switch deletes benchmark VMs that are stopped or older than 2 hours, and th
 
 ```
 just push-newt
+just push-triton-ort
 just bench-up
 just bench-logs
 just bench-results

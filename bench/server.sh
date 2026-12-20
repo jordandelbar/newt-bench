@@ -50,6 +50,10 @@ docker image inspect "$NEWT_IMAGE" > /dev/null 2>&1 \
 docker image inspect "$NEWT_IMAGE" > /dev/null
 docker pull -q "$TRITON_IMAGE"
 docker pull -q "$TRITON_OLD_IMAGE"
+if [[ -n ${TRITON_ORT_URL:-} ]]; then
+  mkdir -p "$BASE/triton-ort"
+  curl -sf --retry 5 "$TRITON_ORT_URL" | tar -xz -C "$BASE/triton-ort"
+fi
 docker run --rm --gpus all --entrypoint nvidia-smi "$NEWT_IMAGE" -L
 
 log "starting the benchmark"

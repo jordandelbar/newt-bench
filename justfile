@@ -47,7 +47,26 @@ push-newt backend="ort-cuda":
   {{s3}} upload "$tar" "$key"
   echo "uploaded $key ($(du -h "$tar" | cut -f1))"
 
-# Starts a run on the image from `just push-newt`.
+# Builds Triton's onnxruntime backend against onnxruntime 1.32 and uploads it, unless it is already there.
+[group("images")]
+push-triton-ort:
+  #!/usr/bin/env bash
+  set -euo pipefail
+  source tools/creds.sh
+  key=$(just _triton_ort_key)
+  {{s3}} exists "$key" && { echo "already uploaded: $key"; exit 0; }
+  out=$(mktemp -d --tmpdir triton-ort.XXXXXX)
+  trap 'rm -rf "$out"' EXIT
+  podman build -f triton-ort/Dockerfile -o "type=local,dest=$out/backend" triton-ort
+  tar -czf "$out/backend.tar.gz" -C "$out/backend" .
+  {{s3}} upload "$out/backend.tar.gz" "$key"
+  echo "uploaded $key ($(du -h "$out/backend.tar.gz" | cut -f1))"
+
+# Named after the Dockerfile, so a change to it uploads a new build.
+_triton_ort_key:
+  @echo "images/triton-ort-$(sha256sum triton-ort/Dockerfile | cut -c1-12).tar.gz"
+
+# Starts a run on the images from `just push-newt` and `just push-triton-ort`.
 [group("bench")]
 bench-up backend="ort-cuda":
   #!/usr/bin/env bash
@@ -61,6 +80,8 @@ bench-up backend="ort-cuda":
   rev=$(jj -R {{newt_repo}} log -r 'latest(::@ ~ empty())' --no-graph -T 'commit_id.short()')
   key="images/newt-{{backend}}-$rev.tar.gz"
   {{s3}} exists "$key" || { echo "no $key in the bucket: just push-newt {{backend}}"; exit 1; }
+  triton_ort_key=$(just _triton_ort_key)
+  {{s3}} exists "$triton_ort_key" || { echo "no $triton_ort_key in the bucket: just push-triton-ort"; exit 1; }
   # The docs link the newt-bench commit.
   newt_commit=$(jj -R {{newt_repo}} log -r 'latest(::@ ~ empty())' --no-graph -T 'commit_id')
   bench_commit=$(jj log -r 'latest(::@ ~ empty())' --no-graph -T 'commit_id')
@@ -68,11 +89,12 @@ bench-up backend="ort-cuda":
     || { echo "newt-bench $bench_commit is not on main@origin"; exit 1; }
   run=$(date -u +%Y%m%dT%H%M%SZ)
   newt_url=$({{s3}} url get "$key" 4)
+  triton_ort_url=$({{s3}} url get "$triton_ort_key" 4)
   results_url=$({{s3}} url put "runs/$run.tar.gz" 4)
   log_url=$({{s3}} url put "runs/$run.log" 4)
   export TF_VAR_run_id=$run TF_VAR_newt_image="localhost/newt:{{backend}}-$rev" \
     TF_VAR_newt_commit=$newt_commit TF_VAR_bench_commit=$bench_commit \
-    TF_VAR_newt_image_url=$newt_url TF_VAR_results_url=$results_url TF_VAR_log_url=$log_url
+    TF_VAR_newt_image_url=$newt_url TF_VAR_triton_ort_url=$triton_ort_url TF_VAR_results_url=$results_url TF_VAR_log_url=$log_url
   tofu -chdir=infra/bench apply
   echo "$run" > .last-run
   echo "run $run started: just bench-logs"
