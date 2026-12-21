@@ -1,6 +1,7 @@
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
-newt_repo := "../newt/default"
+# The newt checkout to build and benchmark.
+newt_repo := env("NEWT_REPO", "../default")
 zone := "fr-par-2"
 s3 := "uv run -q --script tools/s3.py"
 

@@ -49,7 +49,7 @@ just bench-up
 just bench-logs
 just bench-results
 just bench-down
-python3 tools/report.py results/<run>.tar.gz ../newt/default/docs/src/benchmark-data.js
+python3 tools/report.py results/<run>.tar.gz ../default/docs/src/benchmark-data.js
 ```
 
 Renew the kill switch key before it expires, or the VMs run without it.

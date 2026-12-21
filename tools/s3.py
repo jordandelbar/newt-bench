@@ -38,7 +38,10 @@ if command == "url":
 elif command == "exists":
     try:
         s3.head_object(Bucket=BUCKET, Key=args[0])
-    except botocore.exceptions.ClientError:
+    except botocore.exceptions.ClientError as e:
+        # Only a missing object: an access error must not read as "not uploaded yet".
+        if e.response["Error"]["Code"] not in ("404", "NoSuchKey"):
+            raise
         sys.exit(1)
 elif command == "upload":
     s3.upload_file(args[0], BUCKET, args[1])

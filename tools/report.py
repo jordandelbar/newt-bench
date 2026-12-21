@@ -1,4 +1,4 @@
-# python3 tools/report.py results/<run>.tar.gz ../newt/default/docs/src/benchmark-data.js
+# python3 tools/report.py results/<run>.tar.gz ../default/docs/src/benchmark-data.js
 import csv
 import datetime as dt
 import json
