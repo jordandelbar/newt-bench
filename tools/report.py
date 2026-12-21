@@ -110,8 +110,6 @@ def summarize(root):
         "newt": meta["newt_image"],
         "triton": meta["triton_image"],
         "triton-ort132": meta["triton_image"],
-        "triton-pinned16": meta["triton_image"],
-        "triton-old": meta["triton_old_image"],
     }
     events = list(csv.DictReader(open(root / "events.csv")))
     sizes = {row[0]: int(row[2]) for row in csv.reader(open(root / "images.csv"))}

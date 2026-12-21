@@ -26,7 +26,7 @@ model=$BASE/resnet50.onnx
 [[ -s $model ]] || curl -sfL --retry 5 -o "$model" "$MODEL_URL"
 echo "$MODEL_SHA256  $model" | sha256sum -c --quiet
 # Above 1, Triton turns dynamic batching on by itself, even without a dynamic_batching block.
-for pass in nobatch batch2ms; do
+for pass in nobatch batch8; do
   dir=$BASE/models/$pass/resnet50
   mkdir -p "$dir/1"
   cp "$model" "$dir/1/model.onnx"
@@ -36,7 +36,8 @@ for pass in nobatch batch2ms; do
     if [[ $pass == nobatch ]]; then
       echo 'max_batch_size: 1'
     else
-      echo 'max_batch_size: 32'
+      # At most 8 batch sizes, which fit onnxruntime 1.32's cache of 8 cuDNN plans per convolution.
+      echo 'max_batch_size: 8'
       echo 'dynamic_batching { max_queue_delay_microseconds: 2000 }'
     fi
     echo 'instance_group [ { count: 1 kind: KIND_GPU } ]'
@@ -49,7 +50,6 @@ docker image inspect "$NEWT_IMAGE" > /dev/null 2>&1 \
   || curl -sf --retry 5 "$NEWT_IMAGE_URL" | gunzip | docker load
 docker image inspect "$NEWT_IMAGE" > /dev/null
 docker pull -q "$TRITON_IMAGE"
-docker pull -q "$TRITON_OLD_IMAGE"
 if [[ -n ${TRITON_ORT_URL:-} ]]; then
   mkdir -p "$BASE/triton-ort"
   curl -sf --retry 5 "$TRITON_ORT_URL" | tar -xz -C "$BASE/triton-ort"

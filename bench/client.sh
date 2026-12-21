@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Local run, after `LOCAL=1 BENCH_DIR=/tmp/bench bash bench/server.sh`:
-#   LOCAL=1 BENCH_DIR=/tmp/bench RUN_ID=test NEWT_IMAGE=... TRITON_IMAGE=... TRITON_OLD_IMAGE=... \
+#   LOCAL=1 BENCH_DIR=/tmp/bench RUN_ID=test NEWT_IMAGE=... TRITON_IMAGE=... \
 #   BENCH_CONCURRENCY="1 8" bash bench/client.sh
 set -euo pipefail
 
 LOCAL=${LOCAL:-0}
 BASE=${BENCH_DIR:-/var/bench}
 MODELS_DIR=${MODELS_DIR:-$BASE/models}
-read -ra PASSES <<< "${BENCH_PASSES:-nobatch batch2ms}"
-read -ra SERVERS <<< "${BENCH_SERVERS:-newt triton triton-ort132 triton-pinned16}"
+read -ra PASSES <<< "${BENCH_PASSES:-nobatch batch8}"
+read -ra SERVERS <<< "${BENCH_SERVERS:-newt triton triton-ort132}"
 read -ra CONCURRENCY <<< "${BENCH_CONCURRENCY:-1 2 4 8 16 32 64}"
 ROUNDS=${BENCH_ROUNDS:-2}
 MEASURE_MS=${BENCH_MEASURE_MS:-5000}
@@ -78,12 +78,12 @@ UV=$BASE/uv-x86_64-unknown-linux-gnu/uv
 pa() { taskset -c "$CLIENT_CPUS" "$BASE/pa/bin/perf_analyzer" "$@"; }
 pa --version
 
-IMAGES=("$NEWT_IMAGE" "$TRITON_IMAGE" "$TRITON_OLD_IMAGE")
+IMAGES=("$NEWT_IMAGE" "$TRITON_IMAGE")
 docker image inspect "${IMAGES[@]}" > /dev/null
 docker run --rm --gpus all --entrypoint nvidia-smi "$NEWT_IMAGE" \
   --query-gpu=name,driver_version,memory.total,power.limit,clocks.max.sm --format=csv > "$OUT/gpu.csv"
 docker image inspect "${IMAGES[@]}" --format '{{index .RepoTags 0}},{{.Id}},{{.Size}}' > "$OUT/images.csv"
-for image in "$TRITON_IMAGE" "$TRITON_OLD_IMAGE"; do
+for image in "$TRITON_IMAGE"; do
   echo "$image $(docker run --rm --entrypoint sh "$image" -c 'ls /opt/tritonserver/backends/onnxruntime | grep -o "libonnxruntime.so.1\.[0-9.]*"' 2> /dev/null)"
 done > "$OUT/triton-onnxruntime.txt"
 [[ ! -d $BASE/triton-ort ]] \
@@ -103,7 +103,6 @@ json.dump({
     "bench_commit": "${BENCH_COMMIT:-unknown}",
     "newt_image": "$NEWT_IMAGE",
     "triton_image": "$TRITON_IMAGE",
-    "triton_old_image": "$TRITON_OLD_IMAGE",
     "perf_analyzer": "$PERF_ANALYZER",
     "servers": "${SERVERS[*]}".split(),
     "passes": "${PASSES[*]}".split(),
@@ -237,10 +236,8 @@ for ROUND in $(seq "$ROUNDS"); do
       case $name in
         newt) bench_server newt -e MODEL_REPOSITORY=/models -e HTTP_ADDR=0.0.0.0:8000 -e GRPC_ADDR=0.0.0.0:8001 "$NEWT_IMAGE" ;;
         triton) bench_server triton "$TRITON_IMAGE" tritonserver --model-repository=/models ;;
-        triton-pinned16) bench_server triton-pinned16 "$TRITON_IMAGE" tritonserver --model-repository=/models --pinned-memory-pool-byte-size=16777216 ;;
         # Triton 26.11 with its onnxruntime backend rebuilt against onnxruntime 1.32.0, see triton-ort/.
         triton-ort132) bench_server triton-ort132 -v "$BASE/triton-ort:/opt/tritonserver/backends/onnxruntime:ro" "$TRITON_IMAGE" tritonserver --model-repository=/models ;;
-        triton-old) bench_server triton-old "$TRITON_OLD_IMAGE" tritonserver --model-repository=/models ;;
         *) log "unknown server $name"; exit 1 ;;
       esac
     done

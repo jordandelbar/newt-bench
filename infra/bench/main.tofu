@@ -34,11 +34,6 @@ variable "triton_image" {
   default = "nvcr.io/nvidia/tritonserver:26.11-py3"
 }
 
-variable "triton_old_image" {
-  type    = string
-  default = "nvcr.io/nvidia/tritonserver:25.10-py3"
-}
-
 # Passed as TF_VAR_* so they stay out of `ps`.
 variable "newt_image_url" {
   type      = string
@@ -74,7 +69,6 @@ locals {
     NEWT_COMMIT      = var.newt_commit
     BENCH_COMMIT     = var.bench_commit
     TRITON_IMAGE     = var.triton_image
-    TRITON_OLD_IMAGE = var.triton_old_image
     TRITON_ORT_URL   = var.triton_ort_url
     RESULTS_URL      = var.results_url
     LOG_URL          = var.log_url
